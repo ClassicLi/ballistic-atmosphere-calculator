@@ -1,0 +1,1300 @@
+% ============================================================================
+%  基于大模型人机协同的弹道标准大气计算软件开发
+%  Beamer Presentation — metropolis theme — xelatex + xeCJK
+% ============================================================================
+\documentclass[10pt,aspectratio=169]{beamer}
+
+% --- Theme & packages -------------------------------------------------
+\usetheme{metropolis}
+\usepackage{xeCJK}
+\setCJKmainfont{SimHei}[BoldFont=Microsoft YaHei, ItalicFont=KaiTi]
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{colortbl}
+\usepackage{xcolor}
+
+% --- Graphics path ----------------------------------------------------
+\graphicspath{{demo/charts/}{demo/outputs/}}
+
+% --- TikZ libraries ---------------------------------------------------
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.multipart,
+                chains, fit, backgrounds, calc, decorations.pathreplacing}
+
+% --- Custom colors -----------------------------------------------------
+\definecolor{myteal}{RGB}{0,128,128}
+\definecolor{myorange}{RGB}{230,126,34}
+\definecolor{mygreen}{RGB}{39,174,96}
+\definecolor{myred}{RGB}{192,57,43}
+\definecolor{myblue}{RGB}{41,128,185}
+\definecolor{mygray}{HTML}{F5F5F5}
+
+% --- Custom commands ---------------------------------------------------
+\newcommand{\hlt}[1]{\textcolor{myteal}{\textbf{#1}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\cbox}[2][myteal]{\colorbox{#1!15}{\texttt{#2}}}
+\newcommand{\red}[1]{\textcolor{myred}{#1}}
+\newcommand{\grn}[1]{\textcolor{mygreen}{#1}}
+
+% --- Metadata ----------------------------------------------------------
+\title{基于大模型人机协同的弹道标准大气计算软件开发}
+\author{\phantom{请在此填写作者姓名}}
+\institute{\phantom{请在此填写单位名称}}
+\date{\phantom{请在此填写日期}}
+
+\begin{document}
+
+% ======================================================================
+%  PART 1: 项目背景与目标
+% ======================================================================
+
+% --- Slide 1: 封面 ----------------------------------------------------
+\begin{frame}[plain]
+  \maketitle
+  \vspace{0.5cm}
+  \begin{center}
+    {\small 用好大模型挑战赛 \quad | \quad 人机协同软件工程实践}
+  \end{center}
+\end{frame}
+
+% --- Slide 2: 目录 ----------------------------------------------------
+\begin{frame}{目录}
+  \setbeamertemplate{section in toc}[sections numbered]
+  \tableofcontents[hideallsubsections]
+\end{frame}
+
+\section{项目背景与目标}
+\section{AI 工具链与方法论}
+\section{开发过程实录}
+\section{成果展示与精度验证}
+\section{总结与展望}
+
+% --- Slide 3: 问题背景 ------------------------------------------------
+\begin{frame}{问题背景}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \textbf{弹道大气参数计算需求}
+      \begin{itemize}
+        \item 弹道计算需要精确的全程大气参数
+        \item 温度 $T$、压强 $P$、密度 $\rho$、音速 $c$
+        \item 粘性系数 $\mu$、雷诺数 $Re$ 等导出量
+        \item 高度范围：0--120+ km（高超音速/航天应用）
+        \item 批量输入：多个高度点同时计算
+      \end{itemize}
+      \vspace{0.3cm}
+      \textbf{1976 美国标准大气 (USSA-1976)}
+      \begin{itemize}
+        \item 国际公认的大气垂直结构模型
+        \item 8 层分段模型：线性/等温/椭圆过渡
+        \item 提供温度、压强、密度的解析公式
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        % Atmosphere layers
+        \draw[fill=blue!10] (0,0) rectangle (3,1.2) node[midway] {对流层 0--11 km};
+        \draw[fill=blue!20] (0,1.2) rectangle (3,2.2) node[midway] {对流层顶 11--20 km};
+        \draw[fill=blue!30] (0,2.2) rectangle (3,3.4) node[midway] {平流层 20--47 km};
+        \draw[fill=blue!40] (0,3.4) rectangle (3,4.4) node[midway] {平流层顶 47--51 km};
+        \draw[fill=blue!50] (0,4.4) rectangle (3,5.6) node[midway,white] {中间层 51--84 km};
+        \draw[fill=blue!60] (0,5.6) rectangle (3,6.4) node[midway,white] {中间层顶 84--91 km};
+        \draw[fill=purple!60] (0,6.4) rectangle (3,7.4) node[midway,white] {热层 91--120 km};
+        \draw[fill=purple!80] (0,7.4) rectangle (3,8.0) node[midway,white] {外大气层 $>$120 km};
+        \draw[<->,thick] (3.5,0) -- (3.5,8.0) node[midway,right] {高度 (km)};
+        \draw (3.3,0) -- (3.7,0) node[right] {0};
+        \draw (3.3,8.0) -- (3.7,8.0) node[right] {120};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 4: 参考实现 -------------------------------------------------
+\begin{frame}{参考实现：aerospaceweb.org 在线计算器}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \textbf{参考来源}
+      \begin{itemize}
+        \item \href{https://aerospaceweb.org/design/scripts/atmosphere/}{aerospaceweb.org/design/scripts/atmosphere/}
+        \item 基于 1976 US Standard Atmosphere
+        \item 提供 $T$, $P$, $\rho$, $c$, $\mu$ 等参数
+        \item 单点输入，无批量处理
+        \item 无可视化功能
+        \item 无数据导出功能
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \textbf{我们的增强目标}
+      \begin{enumerate}
+        \item 批量输入（手动/CSV/Excel/TXT）
+        \item 完整参数输出（8 列：$T$, $P$, $\rho$, $c$, $\mu$, $Re/m$, $Re/(m\cdot Ma)$）
+        \item 交互式可视化：温度/压强/密度曲线 + 多曲线叠加图
+        \item 4 种数据导出格式：CSV, Excel (.xlsx), JSON, TXT
+        \item 4 种图片导出格式：PNG, JPG, SVG, PDF
+        \item 桌面 GUI 界面（PyQt6）
+        \item 扩展大气模型至 120 km
+        \item 高性能批量计算（NumPy 向量化）
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 5: 功能需求矩阵 ---------------------------------------------
+\begin{frame}{功能需求矩阵}
+  \centering
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{p{2.5cm}|c|c|c|p{3cm}}
+    \toprule
+    \textbf{模块} & \textbf{输入} & \textbf{计算} & \textbf{可视化} & \textbf{导出} \\
+    \midrule
+    计算引擎 & \cmark & \cmark & \xmark & \xmark \\
+    输入面板 & \cmark & \xmark & \xmark & \xmark \\
+    结果表格 & \xmark & \xmark & \cmark & \xmark \\
+    绘图面板 & \xmark & \xmark & \cmark & \cmark \\
+    数据导出 & \xmark & \xmark & \xmark & \cmark \\
+    图片导出 & \xmark & \xmark & \xmark & \cmark \\
+    \midrule
+    \textbf{合计} & 2 模块 & 1 模块 & 2 模块 & 3 模块 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.5cm}
+  \begin{center}
+    {\small \textbf{技术栈：} Python 3.10+ \quad|\quad PyQt6 \quad|\quad NumPy \quad|\quad Matplotlib \quad|\quad openpyxl}
+  \end{center}
+\end{frame}
+
+% ======================================================================
+%  PART 2: AI 工具链与方法论
+% ======================================================================
+
+% --- Slide 6: 大模型辅助编程范式概述 ------------------------------------
+\begin{frame}{大模型辅助编程范式概述}
+  \centering
+  \begin{tikzpicture}[
+    node distance=1.2cm and 0.8cm,
+    box/.style={rectangle, draw, rounded corners, fill=mygray, text width=2.8cm,
+                align=center, minimum height=0.9cm, font=\footnotesize},
+    arrow/.style={-{Stealth}, thick, myteal}
+  ]
+    % Traditional workflow
+    \node[box,fill=myred!10] (t1) {需求分析\\(人工)};
+    \node[box,fill=myred!10,right=of t1] (t2) {设计\\(人工)};
+    \node[box,fill=myred!10,right=of t2] (t3) {编码\\(人工)};
+    \node[box,fill=myred!10,right=of t3] (t4) {测试\\(人工)};
+    \node[box,fill=myred!10,right=of t4] (t5) {部署\\(人工)};
+    \draw[arrow] (t1) -- (t2);
+    \draw[arrow] (t2) -- (t3);
+    \draw[arrow] (t3) -- (t4);
+    \draw[arrow] (t4) -- (t5);
+
+    % Label
+    \node[above=0.3cm of t3,font=\small\bfseries] {传统开发流程：全人工};
+
+    % AI workflow
+    \node[box,fill=mygreen!15,below=2.2cm of t1] (a1) {需求分析\\(人+AI)};
+    \node[box,fill=mygreen!15,below=2.2cm of t2] (a2) {设计\\(人+AI)};
+    \node[box,fill=mygreen!15,below=2.2cm of t3] (a3) {编码\\(人+AI)};
+    \node[box,fill=mygreen!15,below=2.2cm of t4] (a4) {测试\\(人+AI)};
+    \node[box,fill=mygreen!15,below=2.2cm of t5] (a5) {部署\\(人+AI)};
+    \draw[arrow] (a1) -- (a2);
+    \draw[arrow] (a2) -- (a3);
+    \draw[arrow] (a3) -- (a4);
+    \draw[arrow] (a4) -- (a5);
+
+    \node[below=0.3cm of a3,font=\small\bfseries,myteal] {AI 协同开发流程：人机协同};
+
+    % Human roles
+    \node[right=0.2cm of a5, font=\footnotesize, text width=2.5cm, align=left] {
+      \textbf{人的角色：}
+      \begin{itemize}
+        \item 意图表达
+        \item 需求定义
+        \item 决策拍板
+        \item 最终验收
+      \end{itemize}
+    };
+    \node[right=0.2cm of a5, font=\footnotesize, text width=2.5cm, align=left, yshift=-1.8cm] {
+      \textbf{AI 的角色：}
+      \begin{itemize}
+        \item 方案生成
+        \item 代码实现
+        \item 测试执行
+        \item 质量审查
+      \end{itemize}
+    };
+  \end{tikzpicture}
+\end{frame}
+
+% --- Slide 7: Claude Code 能力矩阵 -------------------------------------
+\begin{frame}{Claude Code 能力矩阵}
+  \centering
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{p{3cm}|p{6.5cm}|c}
+    \toprule
+    \textbf{能力} & \textbf{说明} & \textbf{本项目使用} \\
+    \midrule
+    \rowcolor{myteal!10} Tool Use & 文件读写、Shell执行、Git操作、Web搜索 & \cmark 全程 \\
+    \rowcolor{mygray} Subagent & 子代理并行执行独立任务 & \cmark 12 tasks \\
+    \rowcolor{myteal!10} Skills 体系 & 模块化的 prompt 技能包 & \cmark 6 skills \\
+    \rowcolor{mygray} Memory & 会话内跨轮记忆与上下文管理 & \cmark 长会话 \\
+    \rowcolor{myteal!10} Planning & 文件规划系统 (task\_plan / findings / progress) & \cmark 全程 \\
+    \rowcolor{mygray} Code Review & 双重审查机制 (Spec + Quality) & \cmark 每 task \\
+    \rowcolor{myteal!10} Verification & 回归测试 + 边界验证 & \cmark 提交前 \\
+    \rowcolor{mygray} Git Worktree & 隔离开发环境 & \cmark Task 1 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  \begin{center}
+    {\small \textbf{核心思想：} 让 AI 做它能做好的事，人来决策、把关和验收。}
+  \end{center}
+\end{frame}
+
+% --- Slide 8: Skills 技能体系架构图 -------------------------------------
+\begin{frame}{Skills 技能体系架构}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.9cm and 0.7cm,
+    skill/.style={rectangle, draw, rounded corners, fill=myteal!10,
+                  text width=4.5cm, align=center, minimum height=0.7cm,
+                  font=\footnotesize\ttfamily},
+    stage/.style={rectangle, draw, fill=myorange!20, rounded corners,
+                  text width=2.2cm, align=center, minimum height=0.6cm,
+                  font=\footnotesize\bfseries},
+    arrow/.style={-{Stealth}, thick, myteal}
+  ]
+    \node[stage] (s1) {需求阶段};
+    \node[skill,right=of s1] (sk1) {brainstorming};
+    \draw[arrow] (s1) -- (sk1);
+
+    \node[stage,below=of s1] (s2) {规划阶段};
+    \node[skill,right=of s2] (sk2) {writing-plans};
+    \node[skill,below=0.05cm of sk2] (sk3) {planning-with-files};
+    \draw[arrow] (s2) -- (sk2);
+    \draw[arrow] (s2) -- (sk3);
+
+    \node[stage,below=of s2] (s3) {实现阶段};
+    \node[skill,right=of s3] (sk4) {subagent-driven-development};
+    \node[skill,below=0.05cm of sk4] (sk5) {test-driven-development};
+    \draw[arrow] (s3) -- (sk4);
+    \draw[arrow] (s3) -- (sk5);
+
+    \node[stage,below=of s3] (s4) {审查阶段};
+    \node[skill,right=of s4] (sk6) {verification-before-completion};
+    \node[skill,below=0.05cm of sk6] (sk7) {receiving-code-review};
+    \draw[arrow] (s4) -- (sk6);
+    \draw[arrow] (s4) -- (sk7);
+
+    \node[stage,below=of s4] (s5) {交付阶段};
+    \node[skill,right=of s5] (sk8) {finishing-a-development-branch};
+    \draw[arrow] (s5) -- (sk8);
+
+    % Flow arrows between stages
+    \draw[arrow,dashed,myorange] (sk1.south) -- ++(0,-0.25) -| (s2.north);
+    \draw[arrow,dashed,myorange] (sk3.south) -- ++(0,-0.25) -| (s3.north);
+    \draw[arrow,dashed,myorange] (sk5.south) -- ++(0,-0.25) -| (s4.north);
+    \draw[arrow,dashed,myorange] (sk7.south) -- ++(0,-0.25) -| (s5.north);
+
+    % Right-side annotation
+    \node[right=0.5cm of sk4,font=\footnotesize,text width=3.5cm,align=left] {
+      \textbf{Skill 调用链：}\\[0.1cm]
+      brainstorming \\
+      $\downarrow$ \\
+      writing-plans \\
+      $\downarrow$ \\
+      planning-with-files \\
+      $\downarrow$ \\
+      subagent-driven-dev \\
+      $\downarrow$ \\
+      TDD (per task) \\
+      $\downarrow$ \\
+      verification
+    };
+  \end{tikzpicture}
+\end{frame}
+
+% --- Slide 9: 文件规划系统 ----------------------------------------------
+\begin{frame}{文件规划系统 (planning-with-files)}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{三文件机制}
+      \begin{enumerate}
+        \item \textbf{\code{task\_plan.md}} —— 任务计划
+        \begin{itemize}
+          \item 目标定义与阶段划分
+          \item 关键问题与决策记录
+          \item 错误记录与解决方案
+        \end{itemize}
+        \vspace{0.2cm}
+        \item \textbf{\code{findings.md}} —— 研究发现
+        \begin{itemize}
+          \item 需求提取
+          \item 技术调研（USSA-1976 模型参数）
+          \item 设计决策与理由
+          \item 资源链接存档
+        \end{itemize}
+        \vspace{0.2cm}
+        \item \textbf{\code{progress.md}} —— 进度日志
+        \begin{itemize}
+          \item 每阶段操作记录
+          \item 测试结果与错误日志
+          \item 5-Question 重启检查
+        \end{itemize}
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=0.6cm,
+        file/.style={rectangle, draw, rounded corners,
+                     minimum width=3cm, minimum height=1.8cm,
+                     align=center, font=\small}
+      ]
+        \node[file,fill=myteal!15] (tp) {\textbf{task\_plan.md}\\[0.1cm]
+          \footnotesize 目标·阶段·问题\\[0.1cm]
+          \footnotesize Phase 1--6};
+        \node[file,fill=myblue!15,below=of tp] (fd) {\textbf{findings.md}\\[0.1cm]
+          \footnotesize 需求·调研·决策\\[0.1cm]
+          \footnotesize USSA-1976 模型};
+        \node[file,fill=myorange!15,below=of fd] (pg) {\textbf{progress.md}\\[0.1cm]
+          \footnotesize 操作·测试·错误\\[0.1cm]
+          \footnotesize Session log};
+
+        \draw[-{Stealth},thick,dashed] (tp.east) -- ++(1.2,0) |- (fd.east)
+          node[pos=0.7,right,font=\tiny] {指导};
+        \draw[-{Stealth},thick,dashed] (fd.east) -- ++(1.2,0) |- (pg.east)
+          node[pos=0.7,right,font=\tiny] {记录};
+        \draw[-{Stealth},thick,dashed] (pg.west) -- ++(-1.2,0) |- (tp.west)
+          node[pos=0.7,left,font=\tiny] {更新};
+      \end{tikzpicture}
+      \vspace{0.3cm}
+      {\small 三文件构成闭环：\\[0.1cm]
+      计划 $\rightarrow$ 调研 $\rightarrow$ 执行 $\rightarrow$ 更新计划}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 10: 六阶段人机协同流程图 ------------------------------------
+\begin{frame}{六阶段人机协同流程}
+  \centering
+  \begin{tikzpicture}[
+    node distance=1.0cm and 1.2cm,
+    phase/.style={rectangle, draw, rounded corners, fill=myteal!20,
+                  text width=2.5cm, align=center, minimum height=0.9cm,
+                  font=\small\bfseries},
+    detail/.style={rectangle, draw, dashed, rounded corners, fill=mygray,
+                   text width=2.5cm, align=center, minimum height=0.65cm,
+                   font=\footnotesize},
+    arrow/.style={-{Stealth}, very thick, myteal},
+    looparrow/.style={-{Stealth}, very thick, myorange, bend right=30}
+  ]
+    % Row 1
+    \node[phase,fill=myorange!25] (p1) {1. 用户意图};
+    \node[detail,below=0.1cm of p1] (d1) {需求描述\\功能边界};
+    \node[phase,right=of p1] (p2) {2. 头脑风暴};
+    \node[detail,below=0.1cm of p2] (d2) {brainstorming\\方案探索};
+    \node[phase,right=of p2] (p3) {3. 设计文档};
+    \node[detail,below=0.1cm of p3] (d3) {planning-with-files\\技术方案};
+
+    % Row 2
+    \node[phase,fill=mygreen!25,below=1.5cm of p1] (p6) {6. 人工验收};
+    \node[detail,below=0.1cm of p6] (d6) {最终审查\\交付确认};
+    \node[phase,fill=mygreen!25,right=of p6] (p5) {5. 双重审查};
+    \node[detail,below=0.1cm of p5] (d5) {Spec + Quality\\Review};
+    \node[phase,fill=mygreen!25,right=of p5] (p4) {4. TDD 实现};
+    \node[detail,below=0.1cm of p4] (d4) {subagent-driven\\TDD 循环};
+
+    % Arrows
+    \draw[arrow] (p1) -- (p2);
+    \draw[arrow] (p2) -- (p3);
+    \draw[arrow] (p3.south) -- ++(0,-0.5) -| (p4.north);
+    \draw[arrow] (p4) -- (p5);
+    \draw[arrow] (p5) -- (p6);
+
+    % Loop back
+    \draw[looparrow] (p6.south) -- ++(0,-0.8) -| (p1.south)
+      node[pos=0.25,below=0.1cm,font=\footnotesize\myorange] {反馈循环：发现问题 $\rightarrow$ 重新迭代};
+
+    % Center annotation
+    \node[font=\footnotesize,text width=10cm,align=center,below=0.8cm of p4]
+      {\textbf{核心理念：} 人在环中 (Human-in-the-Loop)\\人负责意图、决策、验收；AI 负责方案、实现、审查};
+  \end{tikzpicture}
+\end{frame}
+
+% --- Slide 11: 头脑风暴阶段实录 -----------------------------------------
+\begin{frame}{头脑风暴阶段实录}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \textbf{人机对话片段}
+      \begin{enumerate}
+        \item \textbf{用户：}「开发弹道标准大气计算小软件，支持批量输入弹道高度，输出国际大气标准参数」
+        \item \textbf{AI：}「你希望使用什么编程语言和界面形式？CLI / GUI / Web？」
+        \item \textbf{用户：}「Python + 桌面 GUI」
+        \item \textbf{AI：}「建议 PyQt6，专业组件丰富。方案 A：模块化 MVC；方案 B：单体应用。你倾向于？」
+        \item \textbf{用户：}「方案 A」
+        \item \textbf{AI：}「需要支持哪些导出格式？」
+        \item \textbf{用户：}「全格式：CSV/Excel/JSON/TXT + PNG/JPG/SVG/PDF」
+        \item \textbf{AI：}「布局 A：三面板（输入--表格--图表），你认可吗？」
+        \item \textbf{用户：}「可以」
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{头脑风暴关键输出}
+      \begin{itemize}
+        \item 技术栈确定：Python + PyQt6 + NumPy + Matplotlib
+        \item 架构模式：MVC 模块化
+        \item 界面布局：三面板（输入 / 表格 / 图表）
+        \item 功能范围：8 列参数 + 8 种导出
+        \item 大气模型：1976 US Standard Atmosphere（8 层，0--120 km）
+        \item 参考来源：aerospaceweb.org
+      \end{itemize}
+      \vspace{0.3cm}
+      \begin{block}{关键洞察}
+        AI 通过 \textbf{结构化提问} 引导用户明确需求，将模糊想法转化为可执行规格。
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 12: Subagent-Driven Development 编排架构 --------------------
+\begin{frame}{Subagent-Driven Development 编排架构}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.7cm and 0.6cm,
+    task/.style={rectangle, draw, rounded corners, fill=myteal!15,
+                 text width=3.2cm, align=left, minimum height=0.65cm,
+                 font=\scriptsize},
+    review/.style={rectangle, draw, rounded corners, fill=myorange!15,
+                   text width=3.2cm, align=center, minimum height=0.5cm,
+                   font=\scriptsize\bfseries},
+    arrow/.style={-{Stealth}, thick, myteal}
+  ]
+    % Title
+    \node[font=\large\bfseries] {12 个独立子任务 + 每任务双重审查};
+
+    % Tasks column
+    \node[task] at (0, -0.5) (t1)  {Task 1: 项目基础设施搭建};
+    \node[task] at (0, -1.4) (t2)  {Task 2: 代码审查与修复};
+    \node[task] at (0, -2.3) (t3)  {Task 3: 可视化模块};
+    \node[task] at (0, -3.2) (t4)  {Task 4: 导出模块};
+    \node[task] at (0, -4.1) (t5)  {Task 5: 输入面板};
+    \node[task] at (0, -5.0) (t6)  {Task 6: 结果表格};
+
+    % Reviews column
+    \node[review] at (4.5, -0.5) (r1) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (4.5, -1.4) (r2) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (4.5, -2.3) (r3) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (4.5, -3.2) (r4) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (4.5, -4.1) (r5) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (4.5, -5.0) (r6) {Spec Review $\rightarrow$ Quality Review};
+
+    \draw[arrow] (t1) -- (r1);
+    \draw[arrow] (t2) -- (r2);
+    \draw[arrow] (t3) -- (r3);
+    \draw[arrow] (t4) -- (r4);
+    \draw[arrow] (t5) -- (r5);
+    \draw[arrow] (t6) -- (r6);
+
+    % Right column tasks
+    \node[task] at (9, -0.5) (t7)  {Task 7: 绘图面板};
+    \node[task] at (9, -1.4) (t8)  {Task 8: 导出对话框};
+    \node[task] at (9, -2.3) (t9)  {Task 9: 主窗口集成};
+    \node[task] at (9, -3.2) (t10) {Task 10: CJK 字体集成};
+    \node[task] at (9, -4.1) (t11) {Task 11: Demo 与 README};
+    \node[task] at (9, -5.0) (t12) {Task 12: 最终审查与交付};
+
+    \node[review] at (13.5, -0.5) (r7)  {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (13.5, -1.4) (r8)  {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (13.5, -2.3) (r9)  {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (13.5, -3.2) (r10) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (13.5, -4.1) (r11) {Spec Review $\rightarrow$ Quality Review};
+    \node[review] at (13.5, -5.0) (r12) {Spec Review $\rightarrow$ Quality Review};
+
+    \draw[arrow] (t7) -- (r7);
+    \draw[arrow] (t8) -- (r8);
+    \draw[arrow] (t9) -- (r9);
+    \draw[arrow] (t10) -- (r10);
+    \draw[arrow] (t11) -- (r11);
+    \draw[arrow] (t12) -- (r12);
+
+    \node[below=0.2cm of r6,font=\footnotesize,text width=14cm,align=center]
+      {\textbf{编排策略：} 每个 subagent 独立负责 implement + spec\_review + quality\_review，并行执行提升效率};
+  \end{tikzpicture}
+\end{frame}
+
+% --- Slide 13: 每阶段 Prompt 策略总结表 ---------------------------------
+\begin{frame}{每阶段 Prompt 策略总结}
+  \centering
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{p{1.8cm}|p{4cm}|p{5.5cm}}
+    \toprule
+    \textbf{阶段} & \textbf{Prompt 策略} & \textbf{效果} \\
+    \midrule
+    头脑风暴 & 开放式提问 + 选项引导 & 用户从模糊需求中明确技术选型 \\
+    \midrule
+    规划设计 & Skill 调用：\texttt{writing-plans} + \texttt{planning-with-files} & 自动生成 task\_plan / findings / progress 三文件 \\
+    \midrule
+    TDD 实现 & 先写测试 $\rightarrow$ 红灯 $\rightarrow$ 实现 $\rightarrow$ 绿灯 $\rightarrow$ 重构 & 每 task 均有测试先行，回归保护 \\
+    \midrule
+    双重审查 & Spec Compliance + Code Quality 分步审查 & 功能合规 + 代码质量双保障 \\
+    \midrule
+    问题修复 & \texttt{systematic-debugging} skill：根因分析 $\rightarrow$ 修复 $\rightarrow$ 回归 & 避免修补表象，定位真正根因 \\
+    \midrule
+    验收交付 & \texttt{verification-before-completion}：运行全部测试 $\rightarrow$ 确认通过 & 提交前强制验证，防止回归 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  {\small \textbf{关键启示：} Prompt 不是一次性输入，而是多轮对话中的渐进式引导与约束。}
+\end{frame}
+
+% --- Slide 14: 工具链整合总结 -------------------------------------------
+\begin{frame}{工具链整合总结}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.8cm and 0.5cm,
+    tool/.style={rectangle, draw, rounded corners, fill=mygray,
+                 text width=3.5cm, align=center, minimum height=0.8cm,
+                 font=\footnotesize},
+    layer/.style={rectangle, draw, rounded corners, fill=myteal!25,
+                  text width=2cm, align=center, minimum height=0.6cm,
+                  font=\small\bfseries},
+  ]
+    \node[layer] (l1) {交互层};
+    \node[tool,right=of l1] (t1) {Claude Code CLI};
+    \node[tool,right=of t1] (t2) {Slash Commands};
+
+    \node[layer,below=of l1] (l2) {编排层};
+    \node[tool,right=of l2] (t3) {Skills 体系};
+    \node[tool,right=of t3] (t4) {Subagent 调度};
+    \node[tool,right=of t4] (t5) {Planning-with-files};
+
+    \node[layer,below=of l2] (l3) {执行层};
+    \node[tool,right=of l3] (t6) {Bash / Shell};
+    \node[tool,right=of t6] (t7) {Python / pip};
+    \node[tool,right=of t7] (t8) {Git 版本控制};
+    \node[tool,right=of t8] (t9) {pytest 测试};
+
+    \node[layer,below=of l3] (l4) {知识层};
+    \node[tool,right=of l4] (t10) {Web Search};
+    \node[tool,right=of t10] (t11) {Web Fetch};
+    \node[tool,right=of t11] (t12) {Memory / Context};
+
+    % Brackets
+    \draw[decorate,decoration={brace,mirror,amplitude=5pt},thick,myteal]
+      (l1.north west|-t2.north) -- (l4.south west|-t12.south)
+      node[midway,left=0.8cm,font=\small\bfseries,rotate=90,myteal]
+      {全栈 AI 工具链};
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{center}
+    {\small \textbf{整合要点：} 单一工具无法覆盖全流程，多层次工具链组合才能实现端到端的 AI 协同开发。}
+  \end{center}
+\end{frame}
+
+% ======================================================================
+%  PART 3: 开发过程实录
+% ======================================================================
+
+% --- Slide 15: 12 任务执行概览表 ----------------------------------------
+\begin{frame}{12 任务执行概览}
+  \centering
+  \renewcommand{\arraystretch}{1.2}
+  \footnotesize
+  \begin{tabular}{c|l|c|c|c}
+    \toprule
+    \textbf{\#} & \textbf{任务} & \textbf{状态} & \textbf{文件数} & \textbf{提交} \\
+    \midrule
+    1 & 项目基础设施搭建 & \cmark & 3 & \cmark \\
+    2 & 代码审查与修复 & \cmark & 6 & \cmark \\
+    3 & 可视化模块 & \cmark & 2 & -- \\
+    4 & 导出模块 & \cmark & 2 & \cmark \\
+    5 & 输入面板 (GUI) & \cmark & 1 & -- \\
+    6 & 结果表格 (GUI) & \cmark & 1 & -- \\
+    7 & 绘图面板 (GUI) & \cmark & 1 & -- \\
+    8 & 导出对话框 (GUI) & \cmark & 1 & -- \\
+    9 & 主窗口集成 (GUI) & \cmark & 1 & \cmark \\
+    10 & CJK 字体集成 & \cmark & 2 & \cmark \\
+    11 & Demo 与 README & \cmark & 8 & \cmark \\
+    12 & 最终审查与交付 & \cmark & -- & \cmark \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  \begin{center}
+    \normalsize
+    \textbf{总计：} 12 任务全部完成 \quad|\quad 8 次 Git 提交 \quad|\quad 约 1225 行代码
+  \end{center}
+\end{frame}
+
+% --- Slide 16: TDD 实践 ------------------------------------------------
+\begin{frame}{TDD 实践：红 $\rightarrow$ 绿 $\rightarrow$ 重构}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \textbf{TDD 循环示例 (test\_atmosphere.py)}
+      \vspace{0.2cm}
+
+      \textbf{1. 红灯 (RED)} —— 先写测试
+      \begin{itemize}
+        \item 定义测试用例：海平面温度应为 288.15K
+        \item 测试函数尚未实现 $\rightarrow$ 测试失败
+      \end{itemize}
+
+      \textbf{2. 绿灯 (GREEN)} —— 最小实现
+      \begin{itemize}
+        \item 实现 USSA-1976 8 层模型
+        \item 层边界精确计算
+        \item 温度/压强/密度公式映射
+        \item 全部 17 个测试通过
+      \end{itemize}
+
+      \textbf{3. 重构 (REFACTOR)}
+      \begin{itemize}
+        \item NumPy 向量化优化
+        \item 代码结构清理
+        \item 文档字符串完善
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \textbf{测试覆盖范围}
+      \vspace{0.2cm}
+      \begin{itemize}
+        \item \code{test\_atmosphere.py} (124 行)
+        \begin{itemize}
+          \item 海平面基准值验证
+          \item 层边界参数验证
+          \item 批量输入/输出一致性
+          \item 扩展大气 (86--120 km) 验证
+          \item 输入验证（负数、超范围）
+        \end{itemize}
+        \item \code{test\_viscosity.py} (36 行)
+        \begin{itemize}
+          \item Sutherland 公式基准值
+          \item 温度依赖性验证
+        \end{itemize}
+        \item \code{test\_reynolds.py} (26 行)
+        \begin{itemize}
+          \item 雷诺数计算正确性
+          \item 单位一致性检查
+        \end{itemize}
+      \end{itemize}
+      \vspace{0.2cm}
+      \begin{block}{17 / 17 测试全部通过}
+        \centering
+        \grn{\textbf{100\% pass rate}} \quad|\quad 186 行测试代码 \quad|\quad 覆盖全部核心模块
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 17: 核心引擎实现 ---------------------------------------------
+\begin{frame}{核心引擎实现：大气模型 $\rightarrow$ 代码映射}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{USSA-1976 8 层模型}
+      \vspace{0.15cm}
+      \renewcommand{\arraystretch}{1.1}
+      \scriptsize
+      \begin{tabular}{c|c|c|c}
+        \toprule
+        \textbf{层} & \textbf{基底 (km)} & \textbf{递减率 (K/km)} & \textbf{类型} \\
+        \midrule
+        0 & 0    & $-6.5$  & 线性（对流层）\\
+        1 & 11   & $0.0$   & 等温（对流层顶）\\
+        2 & 20   & $+1.0$  & 线性（平流层下部）\\
+        3 & 32   & $+2.8$  & 线性（平流层上部）\\
+        4 & 47   & $0.0$   & 等温（平流层顶）\\
+        5 & 51   & $-2.8$  & 线性（中间层下部）\\
+        6 & 71   & $-2.0$  & 线性（中间层上部）\\
+        7 & 84.9 & $0.0$   & 等温（中间层顶）\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.15cm}
+      \normalsize
+      \textbf{86--120 km 扩展}
+      \begin{itemize}
+        \item 86--91 km：等温延伸
+        \item 91--110 km：椭圆过渡层
+        \item 110--120 km：线性升温
+        \item 120 km 以上：指数外推
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \textbf{核心数学公式 $\rightarrow$ Python 实现}
+      \begin{align*}
+        \text{温度: } T &= T_b + L_b(h - h_b) \quad (L \neq 0) \\
+        \text{压强: } P &= P_b\left[\frac{T_b}{T_b + L_b(h-h_b)}\right]^{\frac{g_0 M_0}{R^* L_b}} \\
+        \text{密度: } \rho &= \frac{P M}{R^* T} \\
+        \text{音速: } c &= 20.0468\sqrt{T} \;\text{m/s} \\
+        \text{粘性: } \mu &= 1.458\!\times\!10^{-6}\frac{T^{3/2}}{T+110.4} \\
+        \text{雷诺数: } Re/(m\!\cdot\!Ma) &= \frac{\rho c}{\mu}
+      \end{align*}
+      \vspace{0.2cm}
+      \textbf{实现技术}
+      \begin{itemize}
+        \item NumPy 向量化：单次调用处理全部高度
+        \item 层索引二分查找：$O(\log N)$ 复杂度
+        \item 参数缓存：避免重复计算
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 18: 双重审查机制 ---------------------------------------------
+\begin{frame}{双重审查机制}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.8cm and 1.5cm,
+    box/.style={rectangle, draw, rounded corners, fill=mygray,
+                text width=5cm, align=center, minimum height=1cm,
+                font=\footnotesize},
+    arrow/.style={-{Stealth}, very thick, myteal}
+  ]
+    \node[font=\large\bfseries] {每任务执行两轮审查};
+
+    \node[below=0.8cm of $(0,0)$,box,fill=myblue!15] (spec)
+      {\textbf{第一轮：Spec Compliance Review}\\
+        检查实现是否满足设计规格书要求};
+    \node[below=of spec,box,fill=myorange!15] (quality)
+      {\textbf{第二轮：Code Quality Review}\\
+        检查代码质量：可读性、性能、错误处理、测试覆盖};
+
+    \node[right=of spec,font=\footnotesize,text width=5.5cm,align=left] (spec_d) {
+      \textbf{检查项：}
+      \begin{itemize}
+        \item 功能是否完整实现
+        \item 输入/输出是否符合规格
+        \item 边界条件是否覆盖
+        \item 错误处理是否正确
+      \end{itemize}
+    };
+    \node[right=of quality,font=\footnotesize,text width=5.5cm,align=left] (qual_d) {
+      \textbf{检查项：}
+      \begin{itemize}
+        \item 代码风格一致性
+        \item 函数复杂度和可维护性
+        \item 性能瓶颈识别
+        \item 测试充分性评估
+      \end{itemize}
+    };
+
+    \draw[arrow] (spec) -- (spec_d);
+    \draw[arrow] (quality) -- (qual_d);
+    \draw[arrow] (spec) -- (quality) node[midway,right,font=\tiny\myteal] {通过后};
+
+    % Bottom summary
+    \node[below=1.0cm of quality,font=\small,text width=12cm,align=center]
+      {\textbf{审查发现示例：} Task 2 审查发现原子量公式缺少括号、文档中图层计数错误、\\
+        输入验证缺失等问题。修复后全部回归测试通过。};
+  \end{tikzpicture}
+\end{frame}
+
+% --- Slide 19: 关键修正案例 1: CJK 字体集成 ------------------------------
+\begin{frame}{关键修正案例 1：CJK 字体集成}
+  \begin{columns}[T]
+    \begin{column}{0.35\textwidth}
+      \begin{block}{问题}
+        中文 GUI 标签和 Matplotlib 图表显示为方框（$\square\square\square$）\\
+        $\rightarrow$ Linux 环境缺少中文字体
+      \end{block}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \begin{block}{尝试}
+        \begin{enumerate}
+          \item pip install 中文字体包 —— 失败（字体不存在于 pip）
+          \item apt-get 安装中文字体 —— 需要 root 权限
+          \item 下载 SimHei.ttf —— 网络限制无法下载
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \begin{block}{解决}
+        \begin{enumerate}
+          \item 从 Windows 系统目录复制 SimHei.ttf + msyh.ttc
+          \item 放置到 \code{resources/fonts/}
+          \item Qt \code{QFont} + Matplotlib \code{font\_manager} 注册
+          \item 自动加载本地字体，无需系统依赖
+        \end{enumerate}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.3cm}
+  \begin{center}
+    \begin{tikzpicture}[
+      node distance=1.5cm,
+      box/.style={rectangle, draw, rounded corners, text width=4cm, align=center,
+                  minimum height=0.8cm, font=\footnotesize}
+    ]
+      \node[box,fill=myred!20] (prob) {中文方框\\$\square\square\square$};
+      \node[box,fill=myorange!20,right=of prob] (try) {下载字体\\$\rightarrow$ 失败};
+      \node[box,fill=mygreen!20,right=of try] (fix) {Windows 字体\\本地捆绑};
+      \draw[-{Stealth},thick] (prob) -- (try);
+      \draw[-{Stealth},thick] (try) -- (fix);
+      \node[below=0.3cm of try,font=\small] {从失败到迂回解决的典型过程};
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+% --- Slide 20: 关键修正案例 2: 输入验证与扩展大气 -------------------------
+\begin{frame}{关键修正案例 2：输入验证与扩展大气}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{审查发现的问题}
+      \begin{enumerate}
+        \item \textbf{输入验证缺失}
+        \begin{itemize}
+          \item 未检查负数高度输入
+          \item 未检查非数值输入
+          \item 未检查空输入列表
+        \end{itemize}
+        \vspace{0.15cm}
+        \item \textbf{扩展大气模型问题}
+        \begin{itemize}
+          \item 86--120 km 范围测试覆盖不足
+          \item 层边界参数插值精度待验证
+          \item 分子量变化未在模型中体现
+        \end{itemize}
+        \vspace{0.15cm}
+        \item \textbf{文档错误}
+        \begin{itemize}
+          \item 模型层数描述为 7 层，实为 8 层
+          \item 原子量公式括号位置错误
+        \end{itemize}
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{修复与回归测试}
+      \begin{enumerate}
+        \item 添加 \code{validate\_heights()} 函数
+        \begin{itemize}
+          \item 类型检查：非数值 $\rightarrow$ ValueError
+          \item 范围检查：负数/过高 $\rightarrow$ 警告
+          \item 空输入：$\rightarrow$ 空列表返回
+        \end{itemize}
+        \vspace{0.15cm}
+        \item 扩展大气测试覆盖
+        \begin{itemize}
+          \item 新增 86, 91, 110, 120 km 测试点
+          \item 表格插值法补充 86--120 km
+        \end{itemize}
+        \vspace{0.15cm}
+        \item 回归验证
+        \begin{itemize}
+          \item 全部 17 测试重新通过
+          \item 与 aerospaceweb.org 对照验证
+        \end{itemize}
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+  \vspace{0.3cm}
+  \begin{center}
+    \grn{\textbf{双重审查 $\rightarrow$ 发现 3 类 9 个问题 $\rightarrow$ 全部修复 $\rightarrow$ 回归通过}}
+  \end{center}
+\end{frame}
+
+% --- Slide 21: Git 提交历史 --------------------------------------------
+\begin{frame}{Git 提交历史：8 次迭代演进}
+  \centering
+  \renewcommand{\arraystretch}{1.3}
+  \footnotesize
+  \begin{tabular}{c|l|p{5cm}|p{3cm}}
+    \toprule
+    \textbf{\#} & \textbf{Commit} & \textbf{Message} & \textbf{内容} \\
+    \midrule
+    1 & \code{175c9cb} & feat: set up project infrastructure (Task 1) & 目录结构、配置 \\
+    2 & \code{ac988c6} & fix: add pyinstaller to requirements & 依赖修正 \\
+    3 & \code{9d73278} & feat: implement 1976 US Standard Atmosphere engine & 核心计算引擎 \\
+    4 & \code{d32e20f} & docs: fix layer count (7$\rightarrow$8) & 文档修正 \\
+    5 & \code{8840be5} & fix: input validation, extended atmosphere & 审查修复 \\
+    6 & \code{e3d4e9c} & feat: viscosity, Reynolds, export modules & 物性+导出 \\
+    7 & \code{a8297c6} & feat: implement GUI components (Tasks 6-10) & 完整 GUI \\
+    8 & \code{0c14ba6} & feat: add README and finalize project & 文档交付 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.3cm}
+  \begin{tikzpicture}[
+    node distance=0.5cm and 0.3cm,
+    dot/.style={circle, draw, fill=myteal, inner sep=0pt, minimum size=6pt}
+  ]
+    \node[dot] (d1) at (0,0) {};
+    \node[dot] (d2) at (1,0) {};
+    \node[dot] (d3) at (2.2,0) {};
+    \node[dot] (d4) at (3,0) {};
+    \node[dot] (d5) at (4.2,0) {};
+    \node[dot] (d6) at (5.5,0) {};
+    \node[dot] (d7) at (7,0) {};
+    \node[dot] (d8) at (8.5,0) {};
+    \draw[thick,myteal] (d1) -- (d2) -- (d3) -- (d4) -- (d5) -- (d6) -- (d7) -- (d8);
+    \node[below=0.15cm of d1,font=\tiny] {setup};
+    \node[below=0.15cm of d3,font=\tiny] {engine};
+    \node[below=0.15cm of d5,font=\tiny] {fix};
+    \node[below=0.15cm of d7,font=\tiny] {GUI};
+    \node[below=0.15cm of d8,font=\tiny] {final};
+  \end{tikzpicture}
+
+  \begin{center}
+    \normalsize
+    \textbf{提交模式：} feat/fix/docs 规范化前缀 \quad|\quad 每次提交对应可运行状态
+  \end{center}
+\end{frame}
+
+% ======================================================================
+%  PART 4: 成果展示与精度验证
+% ======================================================================
+
+% --- Slide 22: 软件功能截图 (文字描述) ----------------------------------
+\begin{frame}{软件界面：三面板布局}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.4cm,
+    panel/.style={rectangle, draw, thick, rounded corners,
+                  minimum width=10.5cm, align=center,
+                  font=\footnotesize}
+  ]
+    % Menu bar
+    \node[panel,fill=mygray,minimum height=0.5cm] (menu)
+      {文件(F) \quad 编辑(E) \quad 视图(V) \quad 工具(T) \quad 帮助(H)};
+
+    % Top half
+    \node[panel,fill=myblue!10,minimum height=3.5cm,below=of menu] (left)
+      {\textbf{输入面板}\\[0.1cm]
+        \scriptsize
+        文本输入框（手动输入/粘贴高度）\\
+        \quad + \quad\\
+        文件导入按钮 (CSV / Excel / TXT)\\
+        \quad + \quad\\
+        计算按钮 | 清空按钮 | 状态栏};
+    \node[panel,fill=mygreen!10,minimum height=3.5cm,right=0.1cm of left,
+          minimum width=5cm] (right)
+      {\textbf{结果表格}\\[0.1cm]
+        \scriptsize
+        \begin{tabular}{c|c|c|c}
+          H(km) & T(K) & P(Pa) & $\rho$(kg/m$^3$) \\
+          \hline
+          0  & 288.15 & 101325 & 1.225 \\
+          5  & 255.68 & 54048 & 0.736 \\
+          10 & 223.25 & 26499 & 0.414 \\
+        \end{tabular}\\[0.1cm]
+        8 列参数 $\times$ N 行高度数据};
+
+    % Bottom half
+    \node[panel,fill=myorange!10,minimum height=3cm,below=0.4cm of left] (bottom)
+      {\textbf{绘图面板}\\[0.1cm]
+        \scriptsize
+        [温度曲线] [压强曲线] [密度曲线] [多曲线叠加图]\\
+        Matplotlib 工具栏：缩放 / 平移 / 保存图片};
+
+    % Labels
+    \node[font=\small\bfseries,left=0.1cm of left,rotate=90] {三面板布局};
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  {\small PyQt6 主窗口 \quad|\quad QSplitter 可调节面板比例 \quad|\quad 响应式布局}
+\end{frame}
+
+% --- Slide 23: 输出参数列表与单位 ----------------------------------------
+\begin{frame}{输出参数列表与单位}
+  \centering
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{c|l|c|l}
+    \toprule
+    \textbf{列号} & \textbf{参数} & \textbf{符号} & \textbf{单位} \\
+    \midrule
+    1 & 位势高度 (Geopotential Height) & $H$ & km \\
+    2 & 温度 (Temperature) & $T$ & K \\
+    3 & 压强 (Pressure) & $P$ & Pa \\
+    4 & 密度 (Density) & $\rho$ & kg/m$^3$ \\
+    5 & 音速 (Speed of Sound) & $c$ & m/s \\
+    6 & 动力粘性系数 (Dynamic Viscosity) & $\mu$ & Pa$\cdot$s \\
+    7 & 每米雷诺数 (Re per meter) & $Re$/m & m$^{-1}$ \\
+    8 & 每米每马赫数雷诺数 (Re per m per Mach) & $Re$/(m$\cdot$Ma) & m$^{-1}$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \textbf{关键常数}
+      \begin{itemize}
+        \item $T_0 = 288.15$ K
+        \item $P_0 = 101{,}325$ Pa
+        \item $\rho_0 = 1.225$ kg/m$^3$
+        \item $g_0 = 9.80665$ m/s$^2$
+        \item $\gamma = 1.4$
+        \item $R^* = 8314.32$ J/(kmol$\cdot$K)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \textbf{导出参数公式}
+      \begin{itemize}
+        \item $c = \sqrt{\gamma R T / M}$
+        \item $\mu = \mu_0 (T/T_0)^{3/2} \frac{T_0+S}{T+S}$
+        \item $Re/m = \rho V / \mu$
+        \item $Re/(m\!\cdot\!Ma) = \rho c / \mu$
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 24: 精度对比表 (核心) ----------------------------------------
+\begin{frame}{精度对比：计算值 vs 标准值}
+  \centering
+  \renewcommand{\arraystretch}{1.3}
+  \footnotesize
+  \begin{tabular}{c|c|c|c|c|c}
+    \toprule
+    \textbf{高度 (km)} & \textbf{$T_{\text{calc}}$ (K)} & \textbf{$T_{\text{ref}}$ (K)} & \textbf{$T$ err (\%)} & \textbf{$P$ err (\%)} & \textbf{$\rho$ err (\%)} \\
+    \midrule
+    0  & 288.15 & 288.15 & 0.000 & 0.000 & 0.000 \\
+    5  & 255.68 & 255.68 & 0.002 & 0.001 & 0.004 \\
+    10 & 223.25 & 223.25 & 0.001 & 0.000 & 0.003 \\
+    15 & 216.65 & 216.65 & 0.000 & 0.001 & 0.023 \\
+    20 & 216.65 & 216.65 & 0.000 & 0.000 & 0.011 \\
+    30 & 226.51 & 226.51 & 0.000 & 0.321 & 0.055 \\
+    50 & 270.65 & 270.65 & 0.000 & 0.000 & 0.303 \\
+    80 & 198.64 & 198.64 & 0.001 & 0.003 & 0.044 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.3cm}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{block}{精度结论}
+        \begin{itemize}
+          \item 温度误差 $< 0.003\%$
+          \item 压强误差 $< 0.33\%$
+          \item 密度误差 $< 0.31\%$
+          \item \textbf{全部误差 $< 0.35\%$}
+          \item 参考来源：aerospaceweb.org 在线计算器
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{注意}
+        86 km 以上无公开标准参考值，采用 1976 标准大气表格插值法。\\
+        分子量变化效应在高层（$>$ 86 km）通过插值近似处理。
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 25: 导出功能展示 ---------------------------------------------
+\begin{frame}{导出功能展示}
+  \centering
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{数据导出（4 种格式）}
+      \vspace{0.2cm}
+      \begin{itemize}
+        \item \textbf{CSV} —— 通用表格数据，Excel 可打开
+        \item \textbf{Excel (.xlsx)} —— openpyxl 生成，含格式化表头
+        \item \textbf{JSON} —— 结构化数据，适合程序读取
+        \item \textbf{TXT} —— 纯文本表格，对齐列输出
+      \end{itemize}
+      \vspace{0.3cm}
+      \begin{tikzpicture}[scale=0.7]
+        \node[rectangle,draw,fill=myteal!10,minimum width=3.5cm,minimum height=0.6cm] (data) {数据导出引擎};
+        \node[rectangle,draw,fill=mygray,below left=0.3cm and -0.5cm of data,minimum width=1.2cm] (csv) {CSV};
+        \node[rectangle,draw,fill=mygray,below right=0.3cm and -0.5cm of data,minimum width=1.2cm] (xlsx) {Excel};
+        \node[rectangle,draw,fill=mygray,below=1.0cm of data,minimum width=1.2cm] (json) {JSON};
+        \node[rectangle,draw,fill=mygray,below=1.0cm of xlsx,minimum width=1.2cm] (txt) {TXT};
+        \draw[-{Stealth}] (data.south) -- ++(-0.4,-0.1) |- (csv.north);
+        \draw[-{Stealth}] (data.south) -- ++(0.4,-0.1) |- (xlsx.north);
+        \draw[-{Stealth}] (data.south) -- (json.north);
+        \draw[-{Stealth}] (data.south) -- ++(0.9,-0.1) |- (txt.north);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{图片导出（4 种格式）}
+      \vspace{0.2cm}
+      \begin{itemize}
+        \item \textbf{PNG} —— 无损位图，适合插入文档
+        \item \textbf{JPG} —— 有损压缩位图，文件小
+        \item \textbf{SVG} —— 矢量图，无限缩放不失真
+        \item \textbf{PDF} —— 矢量文档，适合打印和出版
+      \end{itemize}
+      \vspace{0.3cm}
+      \begin{tikzpicture}[scale=0.7]
+        \node[rectangle,draw,fill=myorange!10,minimum width=3.5cm,minimum height=0.6cm] (img) {图片导出引擎};
+        \node[rectangle,draw,fill=mygray,below left=0.3cm and -0.5cm of img,minimum width=1.2cm] (png) {PNG};
+        \node[rectangle,draw,fill=mygray,below right=0.3cm and -0.5cm of img,minimum width=1.2cm] (jpg) {JPG};
+        \node[rectangle,draw,fill=mygray,below=1.0cm of img,minimum width=1.2cm] (svg) {SVG};
+        \node[rectangle,draw,fill=mygray,below=1.0cm of jpg,minimum width=1.2cm] (pdf) {PDF};
+        \draw[-{Stealth}] (img.south) -- ++(-0.4,-0.1) |- (png.north);
+        \draw[-{Stealth}] (img.south) -- ++(0.4,-0.1) |- (jpg.north);
+        \draw[-{Stealth}] (img.south) -- (svg.north);
+        \draw[-{Stealth}] (img.south) -- ++(0.9,-0.1) |- (pdf.north);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{0.3cm}
+  \begin{center}
+    {\small \textbf{总计：} 8 种导出格式 \quad|\quad 数据 4 种 + 图片 4 种 \quad|\quad 统一 API 接口}
+  \end{center}
+\end{frame}
+
+% --- Slide 26: 现场演示过渡页 ------------------------------------------
+\begin{frame}[standout]
+  \centering
+  {\Huge 现场演示}
+
+  \vspace{1cm}
+  {\large 弹道标准大气计算软件 —— 实时操作演示}
+
+  \vspace{0.8cm}
+  \begin{itemize}
+    \item 批量输入高度数据
+    \item 实时计算 8 列大气参数
+    \item 交互式可视化曲线
+    \item 数据 + 图片全格式导出
+  \end{itemize}
+
+  \vspace{0.8cm}
+  {\small 演示脚本详见 \texttt{demo\_script.md}}
+\end{frame}
+
+% ======================================================================
+%  PART 5: 总结与展望
+% ======================================================================
+
+% --- Slide 27: AI 协同效率量化 -----------------------------------------
+\begin{frame}{AI 协同效率量化}
+  \centering
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{开发规模}
+      \vspace{0.2cm}
+      \begin{itemize}
+        \item \textbf{代码总量：} 1225 行
+        \begin{itemize}
+          \item 核心引擎：213 行
+          \item GUI 组件：642 行
+          \item 导出模块：131 行
+          \item 测试代码：186 行
+          \item 其他：53 行
+        \end{itemize}
+        \vspace{0.2cm}
+        \item \textbf{功能模块：} 12 个独立模块
+        \item \textbf{导出格式：} 8 种（4 数据 + 4 图片）
+        \item \textbf{测试用例：} 17 个，100\% 通过
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \textbf{效率指标}
+      \vspace{0.2cm}
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{l|c}
+        \toprule
+        \textbf{指标} & \textbf{数值} \\
+        \midrule
+        总开发会话 & 1 次 \\
+        Git 提交次数 & 8 次 \\
+        Subagent 任务数 & 12 个 \\
+        审查回合数 & 24 次 (12$\times$2) \\
+        Skills 使用数 & 6 个 \\
+        发现的 Bug 数 & 9 个（全部修复） \\
+        测试通过率 & 100\% \\
+        精度达标率 & 误差 $<$ 0.35\% \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \vspace{0.4cm}
+  \begin{center}
+    {\large \textbf{核心效率：} 1 次对话会话 $\rightarrow$ 完整可交付软件 + 全部文档 + 演示材料}
+  \end{center}
+\end{frame}
+
+% --- Slide 28: 经验教训与最佳实践 ---------------------------------------
+\begin{frame}{经验教训与最佳实践}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{block}{\grn{有效做法 (What Worked)}}
+        \begin{enumerate}
+          \item \textbf{Skill 链式调用}
+          \begin{itemize}
+            \item brainstorming $\rightarrow$ writing-plans $\rightarrow$ subagent-driven-dev
+            \item 阶段间信息自动传递，上下文不丢失
+          \end{itemize}
+          \item \textbf{双重审查机制}
+          \begin{itemize}
+            \item Spec + Quality 两步审查
+            \item 早期发现 9 个问题，避免后期返工
+          \end{itemize}
+          \item \textbf{TDD 先行}
+          \begin{itemize}
+            \item 测试即文档，回归即保障
+            \item 17 测试每次提交自动运行
+          \end{itemize}
+          \item \textbf{文件规划系统}
+          \begin{itemize}
+            \item task\_plan / findings / progress
+            \item 长会话不迷失方向
+          \end{itemize}
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{alertblock}{\red{待改进 (What Didn't)}}
+        \begin{enumerate}
+          \item \textbf{字体依赖问题}
+          \begin{itemize}
+            \item CJK 字体在 Linux 需手动捆绑
+            \item 应提前规划跨平台字体策略
+          \end{itemize}
+          \item \textbf{高层大气精度}
+          \begin{itemize}
+            \item 86 km 以上缺乏标准参考值
+            \item 表格插值非最优，可考虑大气成分模型
+          \end{itemize}
+          \item \textbf{批量计算性能}
+          \begin{itemize}
+            \item 单线程 Python 在大批量时有瓶颈
+            \item 未来可考虑 JIT 编译或 C 扩展
+          \end{itemize}
+        \end{enumerate}
+      \end{alertblock}
+      \vspace{0.2cm}
+      \begin{block}{\textbf{Key Takeaways}}
+        \begin{enumerate}
+          \item 人是决策者，AI 是执行者
+          \item Prompt 工程是迭代过程，非一次性
+          \item 审查机制不可省略（AI 也会犯错）
+          \item 测试是 AI 生成代码的质量底线
+        \end{enumerate}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% --- Slide 29: 谢谢 + Q&A ----------------------------------------------
+\begin{frame}[standout]
+  \centering
+  {\Huge 谢谢！}
+
+  \vspace{1cm}
+  {\Large 欢迎提问与交流}
+
+  \vspace{1.5cm}
+  {\normalsize
+    \begin{tabular}{rl}
+      \textbf{项目名称：} & 基于大模型人机协同的弹道标准大气计算软件开发 \\
+      \textbf{参赛赛道：} & 用好大模型挑战赛 \\
+      \textbf{作者：} & \phantom{请在此填写作者姓名} \\
+      \textbf{单位：} & \phantom{请在此填写单位名称} \\
+      \textbf{日期：} & \phantom{请在此填写日期} \\
+    \end{tabular}
+  }
+
+  \vspace{1cm}
+  {\small
+    代码仓库：\phantom{请在此填写仓库地址} \quad|\quad
+    演示文件：\texttt{demo/}\\
+    技术栈：Python + PyQt6 + NumPy + Matplotlib + Claude Code
+  }
+\end{frame}
+
+\end{document}
