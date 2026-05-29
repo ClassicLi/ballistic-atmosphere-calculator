@@ -104,8 +104,27 @@ class Atmosphere:
         return self.r0 * z / (self.r0 + z)
 
     def compute(self, z_geometric: np.ndarray) -> List[Dict[str, float]]:
-        """Compute atmospheric properties at given geometric altitudes."""
+        """Compute atmospheric properties at given geometric altitudes.
+
+        Args:
+            z_geometric: Array of geometric altitudes in meters.
+                         Valid range: 0 to ~120,000 m.
+                         Negative values raise ValueError.
+
+        Returns:
+            List of dicts with atmospheric properties.
+
+        Raises:
+            ValueError: If any altitude is negative or contains NaN/Inf.
+        """
         z_geometric = np.atleast_1d(np.asarray(z_geometric, dtype=float))
+
+        # Validate input
+        if np.any(z_geometric < 0):
+            raise ValueError("Geometric altitude must be >= 0 meters")
+        if np.any(~np.isfinite(z_geometric)):
+            raise ValueError("Geometric altitude contains NaN or Inf values")
+
         h = self.geometric_to_geopotential(z_geometric)
 
         results = []
@@ -139,8 +158,12 @@ class Atmosphere:
 
     def _compute_temperature(self, h_geop: float) -> float:
         """Compute temperature at given geopotential altitude."""
-        max_layer_h = self.layers[-1]["h_base"]
+        max_layer_h = self.layers[-1]["h_base"]  # 84852 m (last analytical layer base)
 
+        # Transition buffer: use analytical model up to 1000 m above the
+        # last layer base (85852 m), since the topmost layer (mesopause)
+        # is isothermal at 186.867 K. Beyond that, switch to table
+        # interpolation which starts at 86000 m.
         if h_geop <= max_layer_h + 1000:
             layer, idx = self._find_layer(h_geop)
             if layer["L"] == 0.0:
@@ -151,9 +174,15 @@ class Atmosphere:
             return float(self._T_interp(h_geop))
 
     def _compute_pressure(self, h_geop: float, T: float) -> float:
-        """Compute pressure at given geopotential altitude."""
-        max_layer_h = self.layers[-1]["h_base"]
+        """Compute pressure at given geopotential altitude.
 
+        Note: The T parameter is used in the gradient-layer branch only;
+        in the isothermal and extended-table branches the computation
+        does not depend on the passed-in temperature value.
+        """
+        max_layer_h = self.layers[-1]["h_base"]  # 84852 m
+
+        # Same transition buffer as _compute_temperature (see above)
         if h_geop <= max_layer_h + 1000:
             layer, idx = self._find_layer(h_geop)
             if layer["L"] == 0.0:
