@@ -1,6 +1,6 @@
 """1976 U.S. Standard Atmosphere model calculation engine.
 
-Supports geometric altitudes from 0 to 120+ km. Uses the 7-layer model
+Supports geometric altitudes from 0 to 120+ km. Uses the 8-layer model
 for 0-86 km and table interpolation for 86-120 km.
 
 Reference: NOAA/NASA/USAF U.S. Standard Atmosphere, 1976.
