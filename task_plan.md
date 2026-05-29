@@ -1,0 +1,68 @@
+# Task Plan: 弹道标准大气计算软件
+
+## Goal
+开发一个弹道标准大气计算小软件，支持批量输入弹道高度，输出国际大气标准参数（温度、压强、密度、音速、粘性系数、每米每马赫数雷诺数等），并支持可视化、数据导出与图片导出。
+
+## Current Phase
+Phase 3
+
+## Phases
+
+### Phase 1: 需求分析与头脑风暴
+- [ ] 理解用户需求与使用场景
+- [ ] 调研国际标准大气模型（ISA）参考实现
+- [ ] 明确功能边界与技术要求
+- [ ] 确定技术栈选型
+- **Status:** complete
+
+### Phase 2: 规划与架构设计
+- [x] 定义技术方案与架构
+- [x] 确定项目结构
+- [x] 设计用户界面布局
+- [x] 记录设计决策与理由
+- **Status:** complete
+
+### Phase 3: 实现
+- [ ] 实现标准大气计算核心模块
+- [ ] 实现批量输入处理
+- [ ] 实现数据可视化
+- [ ] 实现数据导出与图片导出
+- [ ] 实现用户界面
+- **Status:** in_progress
+
+### Phase 4: 测试与验证
+- [ ] 与参考网站数据对比验证
+- [ ] 边界条件测试
+- [ ] 功能完整性检查
+- [ ] 修复发现的问题
+- **Status:** pending
+
+### Phase 5: 交付
+- [ ] 最终审查所有输出文件
+- [ ] 确保交付物完整
+- [ ] 提交给用户
+- **Status:** pending
+
+## Key Questions
+1. 目标用户是谁？使用场景是什么？
+2. 选择什么编程语言和技术栈？（Python/JavaScript/Fortran？）
+3. 国际标准大气模型的数学公式和分层参数是什么？
+4. 用户界面形式？（CLI / GUI / Web？）
+5. 需要支持哪些数据导出格式？（CSV / Excel / JSON？）
+
+## Decisions Made
+| Decision | Rationale |
+|----------|-----------|
+|          |           |
+
+## Errors Encountered
+| Error | Attempt | Resolution |
+|-------|---------|------------|
+|       | 1       |            |
+
+## Notes
+- 参考网站：https://aerospaceweb.org/design/scripts/atmosphere/
+- 更新阶段状态：pending → in_progress → complete
+- 重大决策前重新读取计划
+- 记录所有错误
+- 不要重复失败操作

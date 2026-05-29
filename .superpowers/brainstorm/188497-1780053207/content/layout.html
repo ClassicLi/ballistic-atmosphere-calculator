@@ -1,0 +1,108 @@
+<h2>主窗口布局方案</h2>
+<p class="subtitle">弹道标准大气计算软件 — 请选择您偏好的界面布局</p>
+
+<div class="options">
+  <div class="option" data-choice="layout-a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>经典三面板布局（推荐）</h3>
+      <p>左侧输入 → 右侧上方表格 → 右侧下方图表</p>
+      <div class="mockup" style="margin-top:12px;">
+        <div class="mockup-header">布局 A：左右分栏 + 上下分区</div>
+        <div class="mockup-body">
+          <div style="display:flex; gap:0; min-height:320px;">
+            <div style="width:260px; background:#1e293b; padding:12px; border-radius:6px 0 0 6px; flex-shrink:0;">
+              <div style="color:#94a3b8; font-size:11px; font-weight:600; margin-bottom:8px;">📥 输入面板</div>
+              <div class="mock-input" style="margin-bottom:6px; font-size:10px;">粘贴高度或选择文件...</div>
+              <div style="display:flex; gap:4px; margin-bottom:6px;">
+                <button class="mock-button" style="font-size:9px; padding:4px 8px;">📂 导入文件</button>
+                <button class="mock-button" style="font-size:9px; padding:4px 8px; background:#2563eb;">▶ 计算</button>
+              </div>
+              <div style="margin-top:12px; padding:8px; background:#0f172a; border-radius:4px;">
+                <div style="color:#64748b; font-size:9px;">🏷 单位系统</div>
+                <div style="color:#e2e8f0; font-size:10px;">● SI (米, K, Pa)</div>
+              </div>
+              <div style="margin-top:12px;">
+                <div style="color:#64748b; font-size:9px;">📤 导出选项</div>
+                <div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:4px;">
+                  <button class="mock-button" style="font-size:8px; padding:2px 6px;">CSV</button>
+                  <button class="mock-button" style="font-size:8px; padding:2px 6px;">Excel</button>
+                  <button class="mock-button" style="font-size:8px; padding:2px 6px;">JSON</button>
+                  <button class="mock-button" style="font-size:8px; padding:2px 6px;">PNG</button>
+                  <button class="mock-button" style="font-size:8px; padding:2px 6px;">PDF</button>
+                </div>
+              </div>
+            </div>
+            <div style="flex:1; background:#1a1a2e; padding:8px; display:flex; flex-direction:column; gap:4px; border-radius:0 6px 6px 0;">
+              <div style="flex:0 0 auto; background:#162032; border-radius:4px; padding:6px;">
+                <div style="color:#94a3b8; font-size:10px; font-weight:600;">📊 计算结果表格</div>
+                <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:2px; margin-top:4px;">
+                  <div style="color:#64748b; font-size:8px;">H (km)</div>
+                  <div style="color:#64748b; font-size:8px;">T (K)</div>
+                  <div style="color:#64748b; font-size:8px;">P (Pa)</div>
+                  <div style="color:#64748b; font-size:8px;">ρ (kg/m³)</div>
+                  <div style="color:#64748b; font-size:8px;">c (m/s)</div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:2px; margin-top:2px;">
+                  <div style="color:#e2e8f0; font-size:9px;">0.0</div>
+                  <div style="color:#e2e8f0; font-size:9px;">288.15</div>
+                  <div style="color:#e2e8f0; font-size:9px;">101325</div>
+                  <div style="color:#e2e8f0; font-size:9px;">1.225</div>
+                  <div style="color:#e2e8f0; font-size:9px;">340.3</div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:2px;">
+                  <div style="color:#94a3b8; font-size:9px;">5.0</div>
+                  <div style="color:#94a3b8; font-size:9px;">255.7</div>
+                  <div style="color:#94a3b8; font-size:9px;">54020</div>
+                  <div style="color:#94a3b8; font-size:9px;">0.736</div>
+                  <div style="color:#94a3b8; font-size:9px;">320.5</div>
+                </div>
+              </div>
+              <div style="flex:1; background:#162032; border-radius:4px; padding:6px; display:flex; align-items:center; justify-content:center;">
+                <div style="text-align:center;">
+                  <div style="color:#94a3b8; font-size:10px; font-weight:600; margin-bottom:4px;">📈 可视化图表区</div>
+                  <div style="color:#64748b; font-size:8px;">温度/压强/密度/音速/粘性/雷诺数 — 多曲线对比图</div>
+                  <div style="margin-top:8px;">
+                    <span style="display:inline-block; background:#2563eb; width:40px; height:3px; border-radius:2px; margin:1px; vertical-align:bottom;"></span>
+                    <span style="display:inline-block; background:#ef4444; width:25px; height:3px; border-radius:2px; margin:1px; vertical-align:bottom;"></span>
+                    <span style="display:inline-block; background:#22c55e; width:35px; height:3px; border-radius:2px; margin:1px; vertical-align:bottom;"></span>
+                    <span style="display:inline-block; background:#eab308; width:20px; height:3px; border-radius:2px; margin:1px; vertical-align:bottom;"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="layout-b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>选项卡布局</h3>
+      <p>顶部输入栏 + 下方选项卡切换（表格/图表/导出）</p>
+      <div class="mockup" style="margin-top:12px;">
+        <div class="mockup-header">布局 B：选项卡式</div>
+        <div class="mockup-body">
+          <div style="background:#1e293b; padding:10px; border-radius:4px; margin-bottom:6px;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span style="color:#94a3b8; font-size:10px;">📥 输入:</span>
+              <div class="mock-input" style="flex:1; font-size:10px; margin:0;">0, 5, 10, 15, 20, 30, 50, 80, 100 km</div>
+              <button class="mock-button" style="font-size:9px; padding:4px 10px;">📂</button>
+              <button class="mock-button" style="font-size:9px; padding:4px 10px; background:#2563eb;">▶ 计算</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:0; border-bottom:1px solid #334155; margin-bottom:6px;">
+            <div style="padding:4px 12px; background:#2563eb; color:white; font-size:9px; border-radius:3px 3px 0 0;">📊 数据表格</div>
+            <div style="padding:4px 12px; color:#94a3b8; font-size:9px;">📈 图表</div>
+            <div style="padding:4px 12px; color:#94a3b8; font-size:9px;">📤 导出</div>
+          </div>
+          <div style="background:#162032; border-radius:4px; padding:10px; min-height:170px; display:flex; align-items:center; justify-content:center;">
+            <span style="color:#64748b; font-size:10px;">当前选中选项卡的内容显示在此区域</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

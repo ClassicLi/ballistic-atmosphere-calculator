@@ -21,7 +21,7 @@
     {"h_base": 47000.0, "T_base": 270.65, "L":  0.0},
     {"h_base": 51000.0, "T_base": 270.65, "L": -0.0028},
     {"h_base": 71000.0, "T_base": 214.65, "L": -0.002},
-    {"h_base": 84852.0, "T_base": 186.867,"L":  0.0}
+    {"h_base": 84852.0, "T_base": 186.867, "L":  0.0}
   ],
   "extended": {
     "description": "86km-120km table interpolation data from 1976 US Standard Atmosphere",

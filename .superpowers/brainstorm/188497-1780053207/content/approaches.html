@@ -1,0 +1,38 @@
+<h2>方案对比：三种架构方案</h2>
+<p class="subtitle">弹道标准大气计算软件 — 选择最适合的技术路线</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>模块化架构（推荐）</h3>
+      <p>核心计算引擎（纯 Python 模块）+ PyQt6 桌面界面，Model-View-Controller 分离</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>计算核心独立可测试、可复用</li><li>GUI 和计算逻辑解耦</li><li>易于维护和扩展</li><li>可单独命令行调用</li></ul></div>
+        <div class="cons"><h4>缺点</h4><ul><li>初期文件较多</li><li>架构设计需要更多思考</li></ul></div>
+      </div>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>单体应用架构</h3>
+      <p>计算和界面集成在单一 PyQt6 应用中，结构简单直接</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>开发速度快</li><li>文件少，结构简单</li></ul></div>
+        <div class="cons"><h4>缺点</h4><ul><li>计算逻辑和 UI 耦合</li><li>难以单独测试计算模块</li><li>后期扩展困难</li></ul></div>
+      </div>
+    </div>
+  </div>
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Web + 桌面包装</h3>
+      <p>Streamlit/Dash Web 应用 + pywebview 桌面包装</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>Web 界面现代化</li><li>可同时提供 Web 和桌面版本</li></ul></div>
+        <div class="cons"><h4>缺点</h4><ul><li>依赖链复杂</li><li>桌面集成有性能损耗</li><li>打包分发体积大</li></ul></div>
+      </div>
+    </div>
+  </div>
+</div>
