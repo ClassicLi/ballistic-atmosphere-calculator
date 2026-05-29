@@ -422,7 +422,7 @@
 
     % Loop back
     \draw[looparrow] (p6.south) -- ++(0,-0.8) -| (p1.south)
-      node[pos=0.25,below=0.1cm,font=\footnotesize\myorange] {反馈循环：发现问题 $\rightarrow$ 重新迭代};
+      node[pos=0.25,below=0.1cm,font=\footnotesize,text=myorange] {反馈循环：发现问题 $\rightarrow$ 重新迭代};
 
     % Center annotation
     \node[font=\footnotesize,text width=10cm,align=center,below=0.8cm of p4]
@@ -787,7 +787,7 @@
 
     \draw[arrow] (spec) -- (spec_d);
     \draw[arrow] (quality) -- (qual_d);
-    \draw[arrow] (spec) -- (quality) node[midway,right,font=\tiny\myteal] {通过后};
+    \draw[arrow] (spec) -- (quality) node[midway,right,font=\tiny,text=myteal] {通过后};
 
     % Bottom summary
     \node[below=1.0cm of quality,font=\small,text width=12cm,align=center]
