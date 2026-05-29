@@ -757,9 +757,9 @@
                 font=\footnotesize},
     arrow/.style={-{Stealth}, very thick, myteal}
   ]
-    \node[font=\large\bfseries] {每任务执行两轮审查};
+    \node[font=\large\bfseries] (title) {每任务执行两轮审查};
 
-    \node[below=0.8cm of $(0,0)$,box,fill=myblue!15] (spec)
+    \node[below=0.8cm of title,box,fill=myblue!15] (spec)
       {\textbf{第一轮：Spec Compliance Review}\\
         检查实现是否满足设计规格书要求};
     \node[below=of spec,box,fill=myorange!15] (quality)
